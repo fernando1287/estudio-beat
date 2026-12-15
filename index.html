@@ -332,6 +332,7 @@ main{flex:1;padding:12px;padding-bottom:calc(30px + var(--safeB));max-width:1500
 .preal{display:inline-block;font-size:10px;font-weight:800;color:#9fc79a;margin:0 6px}
 .sfrow{margin-top:12px}
 .fallmode #llane{display:none}
+#fallov{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:6}
 @media (orientation:landscape) and (max-height:520px){.fallmode #pOpts{display:none}.fallmode .casc .kb{flex-basis:38%;min-height:80px}}
 .casc{height:100%;display:flex;flex-direction:column;gap:0}
 .casc canvas{flex:1;min-height:0;width:100%;display:block;border-radius:12px 12px 0 0;touch-action:none}
@@ -1650,6 +1651,7 @@ function renderStage(){if(PI==='tuner'){$('#stage').innerHTML=tunerHTML();return
    h=`<div class="pads" style="grid-template-columns:repeat(${cols},1fr);grid-template-rows:repeat(${8/cols},1fr)">${cs.map((c,k)=>`<button class="pad" data-p="chord" data-c="${k}" style="--c:${i.c}"><span style="font-size:26px">${chName(c[0],c[1])}</span><small>${c[2]}</small>${strum?'<span class="ud"></span><span class="ar" style="top:10px">↓</span><span class="ar" style="bottom:10px">↑</span>':''}</button>`).join('')}</div>${strum?'<div class="vhint">Arriba = rasgueo hacia abajo · Abajo = rasgueo hacia arriba</div>':''}`}
   else if(view==='Diapasón'){h=fretboardHTML(i,portrait)}
  }
+ if(LS.song&&LS.mode==='fall'&&!h.includes('id="fall"')){h+='<canvas id="fallov"></canvas>';setTimeout(fallLoop,0)}
  st.innerHTML=h+`<div class="recbadge" id="recBadge" ${rec.on?'':'hidden'}>● GRABANDO · patrón ${state.pattern}</div>`;if(LS.song)lMark();
 }
 let rsT=null;addEventListener('resize',()=>{clearTimeout(rsT);rsT=setTimeout(()=>{if(PI)renderStage();if(!$('#editor').hidden)renderRoll()},150)});
@@ -1868,17 +1870,17 @@ function startLesson(ix){ensureAudio();if(MEL.includes(PI))ensureInst(PI);['bass
    CASCADA · falling notes onto the keyboard (like piano tile games)
    ========================================================= */
 const FALL={raf:0,fx:[],combo:0,best:0,img:null,keys:null,kw:0};
-const fallOK=()=>LS.song&&LS.song.t!=='drum'&&IN[PI]&&IN[PI].views&&IN[PI].views.includes('Teclado');
+const fallOK=()=>!!(LS.song&&IN[PI]&&PI!=='tuner');
 function fallKeys(){const ns=LS.ev.map(e=>e.n),mn=Math.min(...ns),mx=Math.max(...ns);let lo=isBlack(mn)?mn-1:mn,hi=isBlack(mx)?mx+1:mx;
  const w=[];for(let n=lo;n<=hi;n++)if(!isBlack(n))w.push(n);let up=true;
  while(w.length<8){if(up){let n=w[w.length-1]+1;while(isBlack(n))n++;w.push(n)}else{let n=w[0]-1;while(isBlack(n))n--;w.unshift(n)}up=!up}return w}
-function fallEnter(){if(!fallOK())return;$('#play').classList.add('fallmode');state.view[PI]='Teclado';LS.fallKeys=fallKeys();FALL.combo=0;FALL.fx=[];renderOpts();renderStage();fallLoop()}
+function fallEnter(){if(!fallOK())return;$('#play').classList.add('fallmode');LS.fallKeys=LS.song.t!=='drum'&&state.view[PI]==='Teclado'?fallKeys():null;FALL.combo=0;FALL.fx=[];renderOpts();renderStage();fallLoop()}
 function fallLeave(){$('#play').classList.remove('fallmode');cancelAnimationFrame(FALL.raf);FALL.raf=0;LS.fallKeys=null}
 function fallJudge(err,el){if(LS.mode!=='fall')return;FALL.combo++;FALL.best=Math.max(FALL.best,FALL.combo);
- const c=$('#fall');if(!c||!el)return;const cr=c.getBoundingClientRect(),r=el.getBoundingClientRect();
- FALL.fx.push({x:r.left-cr.left+r.width/2,t:performance.now(),txt:err<.06?'¡PERFECTO!':err<.12?'¡GENIAL!':'BIEN',big:err<.06,sp:Array.from({length:14},()=>({a:Math.random()*Math.PI,v:60+Math.random()*160}))})}
+ const c=$('#fall')||$('#fallov');if(!c||!el)return;const cr=c.getBoundingClientRect(),r=el.getBoundingClientRect();
+ FALL.fx.push({x:r.left-cr.left+r.width/2,y:c.id==='fall'?c.clientHeight-6:r.top-cr.top+r.height/2,t:performance.now(),txt:err<.06?'¡PERFECTO!':err<.12?'¡GENIAL!':'BIEN',big:err<.06,sp:Array.from({length:14},()=>({a:Math.random()*Math.PI,v:60+Math.random()*160}))})}
 function fallMiss(){if(LS.mode==='fall')FALL.combo=0}
-function fallLoop(){cancelAnimationFrame(FALL.raf);const step=()=>{if(LS.mode!=='fall'||!LS.song||!$('#fall')){FALL.raf=0;return}fallDraw();FALL.raf=requestAnimationFrame(step)};FALL.raf=requestAnimationFrame(step)}
+function fallLoop(){cancelAnimationFrame(FALL.raf);const step=()=>{if(LS.mode!=='fall'||!LS.song||!($('#fall')||$('#fallov'))){FALL.raf=0;return}if($('#fall'))fallDraw();else fallOvDraw();FALL.raf=requestAnimationFrame(step)};FALL.raf=requestAnimationFrame(step)}
 function rr(x,a,b,w,h,r){r=Math.min(r,w/2,h/2);x.beginPath();x.moveTo(a+r,b);x.arcTo(a+w,b,a+w,b+h,r);x.arcTo(a+w,b+h,a,b+h,r);x.arcTo(a,b+h,a,b,r);x.arcTo(a,b,a+w,b,r);x.closePath()}
 function fallDraw(){const c=$('#fall');if(!c)return;const dpr=Math.min(2,devicePixelRatio||1),W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;
  if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr);FALL.keys=null}
@@ -1910,12 +1912,39 @@ function fallDraw(){const c=$('#fall');if(!c)return;const dpr=Math.min(2,deviceP
  // effects
  const now=performance.now();FALL.fx=FALL.fx.filter(f=>now-f.t<700);
  FALL.fx.forEach(f=>{const a=(now-f.t)/700,s=a*.7;x.save();x.globalAlpha=1-a;
-  f.sp.forEach(p=>{x.fillStyle=f.big?'#ffe08a':'#ffb547';x.beginPath();x.arc(f.x+Math.cos(p.a)*p.v*s,hitY-Math.sin(p.a)*p.v*s,2.2*(1-a)+.6,0,7);x.fill()});
-  x.fillStyle=f.big?'#ffe08a':'#fff';x.font=`900 ${f.big?17:14}px system-ui,sans-serif`;x.textAlign='center';x.shadowColor='#000';x.shadowBlur=6;x.fillText(f.txt,Math.min(W-50,Math.max(50,f.x)),hitY-40-a*30);x.restore()});
+  f.sp.forEach(p=>{x.fillStyle=f.big?'#ffe08a':'#ffb547';x.beginPath();x.arc(f.x+Math.cos(p.a)*p.v*s,f.y-Math.sin(p.a)*p.v*s,2.2*(1-a)+.6,0,7);x.fill()});
+  x.fillStyle=f.big?'#ffe08a':'#fff';x.font=`900 ${f.big?17:14}px system-ui,sans-serif`;x.textAlign='center';x.shadowColor='#000';x.shadowBlur=6;x.fillText(f.txt,Math.min(W-50,Math.max(50,f.x)),f.y-40-a*30);x.restore()});
  // combo / hint
  x.textAlign='center';x.fillStyle='#ffffffd9';x.shadowColor='#000';x.shadowBlur=6;
  if(FALL.combo>1){x.font='900 26px system-ui,sans-serif';x.fillText(FALL.combo,W/2,40);x.font='800 11px system-ui,sans-serif';x.fillText('COMBO',W/2,56)}
  if(!LS.run){x.font='800 15px system-ui,sans-serif';x.fillText('Pulsa ▶ y toca cada nota',W/2,H*.42);x.font='700 12px system-ui,sans-serif';x.fillStyle='#ffffffa0';x.fillText('cuando llegue a la línea dorada',W/2,H*.42+20)}
+ x.shadowBlur=0}
+/* Cascada for any layout (drums, buttons, fretboard): gems fall onto the button + closing ring */
+function fallOvDraw(){const c=$('#fallov');if(!c)return;const dpr=Math.min(2,devicePixelRatio||1),W=c.clientWidth,H=c.clientHeight;if(!W||!H)return;
+ if(c.width!==Math.round(W*dpr)||c.height!==Math.round(H*dpr)){c.width=Math.round(W*dpr);c.height=Math.round(H*dpr)}
+ const x=c.getContext('2d');x.setTransform(dpr,0,0,dpr,0,0);x.clearRect(0,0,W,H);const cr=c.getBoundingClientRect();
+ const ac=E&&E.ac,spb=LS.spb||60/(LS.song.bpm*LS.speed),heard=ac?ac.currentTime-(ac.outputLatency||0):0,beat=LS.run?(heard-LS.t0)/spb:-(LS.song.bpb||4),L=1.7;
+ const pos=new Map();const at=(k,e)=>{const id=k+'|'+(e.str??'');if(pos.has(id))return pos.get(id);const el=kEl(k,e);let p=null;if(el){const r=(el.querySelector('.lb')||el).getBoundingClientRect();p={x:r.left-cr.left+r.width/2,y:r.top-cr.top+r.height/2,r:Math.min(r.width,r.height)/2}}pos.set(id,p);return p};
+ for(let i=Math.max(0,LS.i-4);i<LS.ev.length;i++){const e=LS.ev[i],tt=(e.b-beat)*spb;if(tt>L)break;if(tt<-.35)continue;
+  e.k.forEach(k=>{const p=at(k,e);if(!p)return;const dr=k[0]==='d',col=dr?(DR[k.slice(2)]||{}).c||'#ffb547':(isBlack(e.n)?'#b46bff':'#3fd0ff'),done=e.h.has(k)||e.j===1;
+   x.save();
+   if(tt>0&&!done){const q=1-tt/L,gy=p.y-(1-q)*(p.y+30),gr=Math.max(9,Math.min(18,p.r*.55));
+    // closing ring around the target
+    x.globalAlpha=.25+.75*q;x.strokeStyle=col;x.lineWidth=3+3*q;x.shadowColor=col;x.shadowBlur=12;x.beginPath();x.arc(p.x,p.y,p.r+6+70*(tt/L),0,7);x.stroke();
+    // falling gem with its trail
+    const tr=x.createLinearGradient(0,gy-60,0,gy);tr.addColorStop(0,col+'00');tr.addColorStop(1,col+'aa');x.shadowBlur=0;x.fillStyle=tr;x.fillRect(p.x-gr*.5,gy-60,gr,60);
+    const g=x.createRadialGradient(p.x-gr*.3,gy-gr*.3,1,p.x,gy,gr);g.addColorStop(0,'#fff');g.addColorStop(.35,col);g.addColorStop(1,'#000c');x.fillStyle=g;x.shadowColor=col;x.shadowBlur=16;x.beginPath();x.arc(p.x,gy,gr,0,7);x.fill();
+    x.shadowBlur=4;x.shadowColor='#000';x.fillStyle='#fff';x.font=`900 ${Math.round(gr*.75)}px system-ui,sans-serif`;x.textAlign='center';x.textBaseline='middle';
+    x.fillText(dr?(DSHORT[k.slice(2)]||''):nName(e.n),p.x,gy+gr+11)}
+   else if(e.j===2&&tt>-.35){x.globalAlpha=1+tt/.35;x.strokeStyle='#ff4d5e';x.lineWidth=4;x.beginPath();x.arc(p.x,p.y,p.r+4,0,7);x.stroke()}
+   x.restore()})}
+ const now=performance.now();FALL.fx=FALL.fx.filter(f=>now-f.t<700);
+ FALL.fx.forEach(f=>{const a=(now-f.t)/700,s=a*.7;x.save();x.globalAlpha=1-a;
+  f.sp.forEach(q=>{x.fillStyle=f.big?'#ffe08a':'#ffb547';x.beginPath();x.arc(f.x+Math.cos(q.a*2)*q.v*s,f.y-Math.sin(q.a*2)*q.v*s,2.4*(1-a)+.6,0,7);x.fill()});
+  x.fillStyle=f.big?'#ffe08a':'#fff';x.font=`900 ${f.big?17:14}px system-ui,sans-serif`;x.textAlign='center';x.shadowColor='#000';x.shadowBlur=6;x.fillText(f.txt,Math.min(W-50,Math.max(50,f.x)),f.y-30-a*30);x.restore()});
+ x.textAlign='center';x.fillStyle='#ffffffe6';x.shadowColor='#000';x.shadowBlur=8;
+ if(FALL.combo>1){x.font='900 26px system-ui,sans-serif';x.fillText(FALL.combo,W/2,34);x.font='800 11px system-ui,sans-serif';x.fillText('COMBO',W/2,50)}
+ if(!LS.run){x.font='800 15px system-ui,sans-serif';x.fillText('Pulsa ▶: pégale cuando la bolita',W/2,H*.08+30);x.fillText('caiga dentro del círculo',W/2,H*.08+50)}
  x.shadowBlur=0}
 function chipLabel(e){if(e.n==null)return`<b class="dk">${e.k.map(k=>DSHORT[k.slice(2)]).join('<br>')}</b>`;
  return`<b>${nName(e.n)}</b><small>${e.str!=null?'c'+(e.str+1)+' · '+(e.fr?'t'+e.fr:'aire'):'oct '+(Math.floor(e.n/12)-1)}</small>`}
